@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bellamare Development Projects</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="margin: 0; padding: 0;">
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        const BellamareDashboard = () => {
+            const [projects, setProjects] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+            const [searchTerm, setSearchTerm] = useState("");
+            const [filterStatus, setFilterStatus] = useState("All");
+            const [manualData, setManualData] = useState(false);
+
+            // Try to fetch from SharePoint
+            const fetchProjects = async () => {
+                setLoading(true);
+                setError(null);
+                
+                try {
+                    // This will work when embedded in SharePoint iframe
+                    const siteUrl = "https://netorgft11739534.sharepoint.com/sites/BellamareDevelopment";
+                    const listName = "Bellamare Development Projects";
+                    
+                    const response = await fetch(
+                        `${siteUrl}/_api/web/lists/getbytitle('${listName}')/items?$select=*&$top=5000`,
+                        {
+                            method: 'GET',
+                            headers: {
+                                'Accept': 'application/json;odata=nometadata',
+                                'Content-Type': 'application/json'
+                            },
+                            credentials: 'include'
+                        }
+                    );
+                    
+                    if (!response.ok) {
+                        throw new Error(`SharePoint returned status ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    
+                    const mapped = data.value.map(item => ({
+                        id: item.ID,
+                        title: item.Title || '',
+                        location: item.Location || '',
+                        projectType: item.ProjectType || item.Project_x0020_Type || '',
+                        developer: item.Developer || '',
+                        ownership: item.Ownership || '',
+                        currentStatus: item.CurrentStatus || item.Current_x0020_Status || '',
+                        stage: item.Stage || '',
+                        stageName: item.StageName || item.Stage_x0020_Name || '',
+                        primaryConstraint: item.PrimaryConstraint || item.Primary_x0020_Constraint || '',
+                        nextGate: item.NextGate || item.Next_x0020_Gate || ''
+                    }));
+                    
+                    setProjects(mapped);
+                    setLoading(false);
+                    
+                } catch (err) {
+                    console.error('Fetch error:', err);
+                    setError(err.message);
+                    setLoading(false);
+                }
+            };
+
+            useEffect(() => {
+                fetchProjects();
+            }, []);
+
+            const filteredProjects = projects.filter(project => {
+                const matchesSearch = 
+                    project.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    project.location?.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesStatus = filterStatus === "All" || project.currentStatus === filterStatus;
+                return matchesSearch && matchesStatus;
+            });
+
+            const getStatusColor = (status) => {
+                const colors = {
+                    "Due Diligence": "#C9A961",
+                    "Under Construction": "#2E5339",
+                    "Pre-Development": "#8B6F47",
+                    "Negotiations": "#4A5C6A",
+                    "Design – Schematic": "#6B5B4F",
+                    "Fee-based / 3rd Party": "#7B6E63"
+                };
+                return colors[status] || "#6B7280";
+            };
+
+            if (loading) {
+                return (
+                    <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '100vh',
+                        background: 'linear-gradient(165deg, #F5F1E8 0%, #E8DCC8 100%)',
+                        fontFamily: '"Montserrat", sans-serif'
+                    }}>
+                        <div style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: '64px', marginBottom: '24px' }}>⏳</div>
+                            <div style={{ fontSize: '20px', color: '#C9A961', fontWeight: '600' }}>
+                                Loading Bellamare Projects...
+                            </div>
+                            <div style={{ fontSize: '13px', color: '#8B6F47', marginTop: '8px' }}>
+                                Connecting to SharePoint
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (error) {
+                return (
+                    <div style={{
+                        padding: '60px 20px',
+                        background: 'linear-gradient(165deg, #F5F1E8 0%, #E8DCC8 100%)',
+                        minHeight: '100vh'
+                    }}>
+                        <div style={{
+                            background: 'rgba(255, 255, 255, 0.95)',
+                            padding: '48px',
+                            borderRadius: '12px',
+                            border: '3px solid rgba(255, 107, 107, 0.4)',
+                            maxWidth: '700px',
+                            margin: '0 auto',
+                            textAlign: 'center',
+                            boxShadow: '0 8px 32px rgba(0,0,0,0.1)'
+                        }}>
+                            <div style={{ fontSize: '64px', marginBottom: '24px' }}>⚠️</div>
+                            <h3 style={{
+                                fontSize: '24px',
+                                color: '#2C2416',
+                                marginBottom: '16px',
+                                fontFamily: '"Montserrat", sans-serif',
+                                fontWeight: '700'
+                            }}>
+                                Connection Error
+                            </h3>
+                            <p style={{
+                                fontSize: '15px',
+                                color: '#8B6F47',
+                                marginBottom: '24px',
+                                fontFamily: '"Montserrat", sans-serif',
+                                lineHeight: '1.6'
+                            }}>
+                                {error}
+                            </p>
+                            <div style={{
+                                background: 'rgba(201, 169, 97, 0.1)',
+                                padding: '20px',
+                                borderRadius: '8px',
+                                marginBottom: '24px',
+                                textAlign: 'left'
+                            }}>
+                                <div style={{
+                                    fontSize: '12px',
+                                    color: '#5C4A3A',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    fontWeight: '600',
+                                    marginBottom: '12px'
+                                }}>
+                                    This usually happens when:
+                                </div>
+                                <div style={{
+                                    fontSize: '13px',
+                                    color: '#8B6F47',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    lineHeight: '1.8'
+                                }}>
+                                    • The page is not embedded in SharePoint<br/>
+                                    • CORS is blocking external access<br/>
+                                    • You don't have permissions to the list<br/>
+                                    • The list name doesn't match exactly
+                                </div>
+                            </div>
+                            <button
+                                onClick={fetchProjects}
+                                style={{
+                                    padding: '14px 32px',
+                                    background: 'linear-gradient(135deg, #C9A961 0%, #B89850 100%)',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontSize: '14px',
+                                    fontWeight: '700',
+                                    letterSpacing: '1.5px',
+                                    textTransform: 'uppercase',
+                                    fontFamily: '"Montserrat", sans-serif'
+                                }}
+                            >
+                                🔄 Try Again
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div style={{
+                    minHeight: '100vh',
+                    background: 'linear-gradient(165deg, #F5F1E8 0%, #E8DCC8 30%, #D4C4A8 100%)',
+                    padding: '48px 24px',
+                    fontFamily: '"Cormorant Garamond", Georgia, serif',
+                    color: '#2C2416'
+                }}>
+                    <div style={{ maxWidth: '1700px', margin: '0 auto' }}>
+                        {/* Header */}
+                        <div style={{
+                            marginBottom: '48px',
+                            borderBottom: '2px solid rgba(201, 169, 97, 0.3)',
+                            paddingBottom: '32px',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'flex-start',
+                            flexWrap: 'wrap',
+                            gap: '24px'
+                        }}>
+                            <div>
+                                <h1 style={{
+                                    fontSize: '64px',
+                                    fontWeight: '400',
+                                    margin: '0 0 12px 0',
+                                    fontStyle: 'italic',
+                                    letterSpacing: '-1.5px'
+                                }}>
+                                    Bellamare
+                                </h1>
+                                <p style={{
+                                    fontSize: '18px',
+                                    color: '#8B6F47',
+                                    margin: '0 0 8px 0',
+                                    letterSpacing: '3px',
+                                    textTransform: 'uppercase',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    fontWeight: '300'
+                                }}>
+                                    Development Projects
+                                </p>
+                                <p style={{
+                                    fontSize: '12px',
+                                    color: '#A89168',
+                                    margin: 0,
+                                    fontFamily: '"Montserrat", sans-serif'
+                                }}>
+                                    Live Dashboard • {projects.length} Projects
+                                </p>
+                            </div>
+                            <button
+                                onClick={fetchProjects}
+                                style={{
+                                    padding: '16px 32px',
+                                    background: 'linear-gradient(135deg, #C9A961 0%, #B89850 100%)',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontSize: '14px',
+                                    fontWeight: '700',
+                                    letterSpacing: '1.5px',
+                                    textTransform: 'uppercase',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    boxShadow: '0 6px 20px rgba(201, 169, 97, 0.35)'
+                                }}
+                            >
+                                🔄 Refresh Data
+                            </button>
+                        </div>
+
+                        {/* Stats */}
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                            gap: '20px',
+                            marginBottom: '36px'
+                        }}>
+                            <div style={{
+                                background: 'rgba(255, 255, 255, 0.8)',
+                                padding: '28px 24px',
+                                borderRadius: '6px',
+                                border: '1px solid rgba(201, 169, 97, 0.25)'
+                            }}>
+                                <div style={{
+                                    fontSize: '42px',
+                                    fontWeight: '300',
+                                    color: '#2C2416',
+                                    fontStyle: 'italic',
+                                    marginBottom: '12px'
+                                }}>
+                                    {projects.length}
+                                </div>
+                                <div style={{
+                                    fontSize: '11px',
+                                    color: '#5C4A3A',
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '1.5px',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    fontWeight: '700'
+                                }}>
+                                    Total Projects
+                                </div>
+                            </div>
+                            <div style={{
+                                background: 'rgba(255, 255, 255, 0.8)',
+                                padding: '28px 24px',
+                                borderRadius: '6px',
+                                border: '1px solid rgba(201, 169, 97, 0.25)'
+                            }}>
+                                <div style={{
+                                    fontSize: '42px',
+                                    fontWeight: '300',
+                                    color: '#2E5339',
+                                    fontStyle: 'italic',
+                                    marginBottom: '12px'
+                                }}>
+                                    {projects.filter(p => p.currentStatus === "Under Construction").length}
+                                </div>
+                                <div style={{
+                                    fontSize: '11px',
+                                    color: '#5C4A3A',
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '1.5px',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    fontWeight: '700'
+                                }}>
+                                    Under Construction
+                                </div>
+                            </div>
+                            <div style={{
+                                background: 'rgba(255, 255, 255, 0.8)',
+                                padding: '28px 24px',
+                                borderRadius: '6px',
+                                border: '1px solid rgba(201, 169, 97, 0.25)'
+                            }}>
+                                <div style={{
+                                    fontSize: '42px',
+                                    fontWeight: '300',
+                                    color: '#C9A961',
+                                    fontStyle: 'italic',
+                                    marginBottom: '12px'
+                                }}>
+                                    {projects.filter(p => p.currentStatus === "Due Diligence").length}
+                                </div>
+                                <div style={{
+                                    fontSize: '11px',
+                                    color: '#5C4A3A',
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '1.5px',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    fontWeight: '700'
+                                }}>
+                                    Due Diligence
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Filters */}
+                        <div style={{
+                            display: 'flex',
+                            gap: '14px',
+                            marginBottom: '36px',
+                            flexWrap: 'wrap'
+                        }}>
+                            <input
+                                type="text"
+                                placeholder="Search by project name or location..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                style={{
+                                    flex: '1',
+                                    minWidth: '280px',
+                                    padding: '14px 18px',
+                                    background: 'rgba(255, 255, 255, 0.9)',
+                                    border: '1px solid rgba(201, 169, 97, 0.35)',
+                                    borderRadius: '6px',
+                                    fontSize: '14px',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    outline: 'none'
+                                }}
+                            />
+                            <select
+                                value={filterStatus}
+                                onChange={(e) => setFilterStatus(e.target.value)}
+                                style={{
+                                    padding: '14px 18px',
+                                    background: 'rgba(255, 255, 255, 0.9)',
+                                    border: '1px solid rgba(201, 169, 97, 0.35)',
+                                    borderRadius: '6px',
+                                    fontSize: '14px',
+                                    fontFamily: '"Montserrat", sans-serif',
+                                    minWidth: '180px',
+                                    cursor: 'pointer',
+                                    outline: 'none'
+                                }}
+                            >
+                                <option value="All">All Status</option>
+                                <option value="Due Diligence">Due Diligence</option>
+                                <option value="Under Construction">Under Construction</option>
+                                <option value="Negotiations">Negotiations</option>
+                                <option value="Pre-Development">Pre-Development</option>
+                            </select>
+                        </div>
+
+                        {/* Projects Grid */}
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))',
+                            gap: '24px'
+                        }}>
+                            {filteredProjects.map(project => (
+                                <div
+                                    key={project.id}
+                                    style={{
+                                        background: 'rgba(255, 255, 255, 0.9)',
+                                        border: '1px solid rgba(201, 169, 97, 0.3)',
+                                        borderRadius: '8px',
+                                        padding: '32px',
+                                        position: 'relative',
+                                        overflow: 'hidden',
+                                        transition: 'transform 0.3s ease',
+                                        cursor: 'pointer'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-6px)'}
+                                    onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                >
+                                    <div style={{
+                                        position: 'absolute',
+                                        top: 0,
+                                        left: 0,
+                                        right: 0,
+                                        height: '5px',
+                                        background: getStatusColor(project.currentStatus)
+                                    }} />
+                                    
+                                    <h3 style={{
+                                        fontSize: '22px',
+                                        fontWeight: '500',
+                                        margin: '0 0 12px 0',
+                                        fontStyle: 'italic',
+                                        lineHeight: '1.3'
+                                    }}>
+                                        {project.title}
+                                    </h3>
+                                    
+                                    {project.location && (
+                                        <div style={{
+                                            fontSize: '13px',
+                                            color: '#8B6F47',
+                                            marginBottom: '16px',
+                                            fontFamily: '"Montserrat", sans-serif'
+                                        }}>
+                                            📍 {project.location}
+                                        </div>
+                                    )}
+                                    
+                                    <div style={{
+                                        display: 'flex',
+                                        gap: '8px',
+                                        flexWrap: 'wrap',
+                                        marginBottom: '16px'
+                                    }}>
+                                        <span style={{
+                                            padding: '6px 12px',
+                                            background: `${getStatusColor(project.currentStatus)}18`,
+                                            border: `1px solid ${getStatusColor(project.currentStatus)}50`,
+                                            borderRadius: '4px',
+                                            fontSize: '10px',
+                                            color: getStatusColor(project.currentStatus),
+                                            fontWeight: '700',
+                                            textTransform: 'uppercase',
+                                            fontFamily: '"Montserrat", sans-serif'
+                                        }}>
+                                            {project.currentStatus}
+                                        </span>
+                                        {project.projectType && (
+                                            <span style={{
+                                                padding: '6px 12px',
+                                                background: 'rgba(201, 169, 97, 0.12)',
+                                                border: '1px solid rgba(201, 169, 97, 0.35)',
+                                                borderRadius: '4px',
+                                                fontSize: '10px',
+                                                color: '#8B6F47',
+                                                fontWeight: '600',
+                                                fontFamily: '"Montserrat", sans-serif'
+                                            }}>
+                                                {project.projectType}
+                                            </span>
+                                        )}
+                                    </div>
+                                    
+                                    {project.stageName && (
+                                        <div style={{
+                                            padding: '16px',
+                                            background: 'rgba(201, 169, 97, 0.08)',
+                                            borderRadius: '6px',
+                                            border: '1px solid rgba(201, 169, 97, 0.15)'
+                                        }}>
+                                            <div style={{
+                                                fontSize: '9px',
+                                                color: '#8B6F47',
+                                                marginBottom: '8px',
+                                                textTransform: 'uppercase',
+                                                letterSpacing: '1.2px',
+                                                fontWeight: '700',
+                                                fontFamily: '"Montserrat", sans-serif'
+                                            }}>
+                                                Development Stage
+                                            </div>
+                                            <div style={{
+                                                fontSize: '14px',
+                                                color: '#2C2416',
+                                                fontFamily: '"Montserrat", sans-serif',
+                                                fontWeight: '600'
+                                            }}>
+                                                {project.stageName}
+                                            </div>
+                                        </div>
+                                    )}
+                                    
+                                    {project.ownership && (
+                                        <div style={{
+                                            marginTop: '16px',
+                                            fontSize: '12px',
+                                            color: '#8B6F47',
+                                            fontFamily: '"Montserrat", sans-serif',
+                                            fontWeight: '600'
+                                        }}>
+                                            ⭐ {project.ownership} Ownership
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        {filteredProjects.length === 0 && projects.length > 0 && (
+                            <div style={{
+                                textAlign: 'center',
+                                padding: '80px 24px',
+                                background: 'rgba(255, 255, 255, 0.8)',
+                                borderRadius: '12px'
+                            }}>
+                                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔍</div>
+                                <h3 style={{
+                                    fontSize: '22px',
+                                    fontWeight: '600',
+                                    margin: '0 0 12px 0',
+                                    fontFamily: '"Montserrat", sans-serif'
+                                }}>
+                                    No projects match your filters
+                                </h3>
+                                <p style={{
+                                    fontSize: '14px',
+                                    color: '#8B6F47',
+                                    fontFamily: '"Montserrat", sans-serif'
+                                }}>
+                                    Try adjusting your search or filters
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<BellamareDashboard />, document.getElementById('root'));
+    </script>
+</body>
+</html>
